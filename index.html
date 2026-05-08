@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全息密码锁 - 拨盘版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a1a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Microsoft YaHei', 'Consolas', monospace;
+            overflow: hidden;
+            color: #fff;
+        }
+
+        .container {
+            position: relative;
+            width: 600px;
+            height: 600px;
+        }
+
+        .center-text {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            white-space: nowrap;
+        }
+
+        .title {
+            top: calc(50% - 55px);
+            color: rgba(0, 200, 255, 0.8);
+            font-size: 12px;
+            letter-spacing: 6px;
+        }
+
+        .password-display {
+            top: 50%;
+            transform: translateX(-50%) translateY(-50%);
+            color: #00c8ff;
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 12px;
+            text-shadow: 0 0 20px rgba(0, 200, 255, 0.6);
+        }
+
+        .holo-ring-wrapper {
+            position: absolute;
+            width: 400px;
+            height: 400px;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            animation: ringAppear 0.6s ease forwards;
+            z-index: 0;
+        }
+
+        .holo-ring {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 2px solid rgba(0, 200, 255, 0.15);
+            cursor: grab;
+            overflow: hidden;
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0.5) 55%, transparent 75%);
+            mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 45%, rgba(0, 0, 0, 0.5) 55%, transparent 75%);
+        }
+
+        .holo-ring:active {
+            cursor: grabbing;
+        }
+
+        .holo-ring::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 70%;
+            height: 70%;
+            border-radius: 50%;
+            border: 1px dashed rgba(0, 200, 255, 0.1);
+        }
+
+        .holo-ring::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30%;
+            height: 30%;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 200, 255, 0.1) 0%, transparent 70%);
+        }
+
+        .char-item {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            margin-left: -20px;
+            margin-top: -20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 22px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: color 0.15s ease, text-shadow 0.15s ease;
+            text-shadow: 0 0 5px rgba(0, 200, 255, 0.3);
+            user-select: none;
+        }
+
+        .char-item:hover {
+            color: #fff;
+            text-shadow: 0 0 10px rgba(0, 200, 255, 0.8);
+        }
+
+        .char-item.highlight {
+            color: #00c8ff;
+            text-shadow: 0 0 15px rgba(0, 200, 255, 1);
+            font-size: 26px;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -2px;
+            left: 50%;
+            margin-left: -8px;
+            width: 0;
+            height: 0;
+            border-left: 8px solid transparent;
+            border-right: 8px solid transparent;
+            border-top: 12px solid rgba(0, 200, 255, 0.8);
+            filter: drop-shadow(0 0 5px rgba(0, 200, 255, 0.5));
+        }
+
+        .input-slots {
+            position: absolute;
+            bottom: 180px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+        }
+
+        .slot {
+            width: 50px;
+            height: 60px;
+            border: 2px solid rgba(0, 200, 255, 0.2);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 28px;
+            font-weight: bold;
+            transition: all 0.2s ease;
+            background: rgba(0, 200, 255, 0.02);
+        }
+
+        .slot.current {
+            border-color: rgba(0, 200, 255, 0.6);
+            box-shadow: 0 0 15px rgba(0, 200, 255, 0.3);
+            background: rgba(0, 200, 255, 0.1);
+            color: #fff;
+        }
+
+        .slot.filled {
+            border-color: rgba(0, 200, 255, 0.4);
+            color: #00c8ff;
+            text-shadow: 0 0 10px rgba(0, 200, 255, 0.5);
+        }
+
+        .slot.success {
+            border-color: #00ff88;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.5);
+            background: rgba(0, 255, 136, 0.15);
+            color: #00ff88;
+            text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+        }
+
+        .slot.fail {
+            border-color: #ff0066;
+            box-shadow: 0 0 15px rgba(255, 0, 102, 0.5);
+            background: rgba(255, 0, 102, 0.15);
+            color: #ff0066;
+            text-shadow: 0 0 10px rgba(255, 0, 102, 0.5);
+            animation: shake 0.4s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% {
+                transform: translateX(0);
+            }
+
+            20% {
+                transform: translateX(-8px);
+            }
+
+            40% {
+                transform: translateX(8px);
+            }
+
+            60% {
+                transform: translateX(-4px);
+            }
+
+            80% {
+                transform: translateX(4px);
+            }
+        }
+
+        .timeout-bar-wrapper {
+            position: absolute;
+            bottom: 260px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 240px;
+            height: 3px;
+            background: rgba(0, 200, 255, 0.1);
+            border-radius: 2px;
+            overflow: hidden;
+            transition: opacity 0.3s ease;
+        }
+
+        .timeout-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #00c8ff, #00ff88);
+            border-radius: 2px;
+            transition: width 0.1s linear;
+        }
+
+        .timeout-bar.warning {
+            background: linear-gradient(90deg, #ff8800, #ff4400);
+        }
+
+        .timeout-bar.danger {
+            background: linear-gradient(90deg, #ff4400, #ff0000);
+        }
+
+        #passwordDisplay.flash {
+            animation: pwd-flash 0.4s ease-in-out infinite;
+        }
+
+        @keyframes pwd-flash {
+            0%, 100% { opacity: 1; color: #fff; }
+            50% { opacity: 0.2; color: #ff4400; }
+        }
+
+        .confirm-btn {
+            position: absolute;
+            bottom: 120px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 30px;
+            background: rgba(0, 200, 255, 0.1);
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 4px;
+            color: #00c8ff;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            letter-spacing: 2px;
+        }
+
+        .confirm-btn:hover {
+            background: rgba(0, 200, 255, 0.2);
+            box-shadow: 0 0 15px rgba(0, 200, 255, 0.4);
+        }
+
+        .confirm-btn:active {
+            transform: translateX(-50%) scale(0.95);
+        }
+
+        .direction-keys {
+            position: absolute;
+            bottom: 70px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 80px;
+        }
+
+        .key-hint {
+            width: 40px;
+            height: 40px;
+            border: 1px solid rgba(0, 200, 255, 0.3);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(0, 200, 255, 0.6);
+            font-size: 16px;
+        }
+
+        .particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: rgba(0, 200, 255, 0.4);
+            border-radius: 50%;
+            animation: float 4s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% {
+                opacity: 0.2;
+                transform: translateY(0);
+            }
+
+            50% {
+                opacity: 0.6;
+                transform: translateY(-15px);
+            }
+        }
+
+        .hint {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(0, 200, 255, 0.4);
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        @keyframes ringAppear {
+            0% {
+                transform: translate(-50%, -50%) scale(0) rotate(-180deg);
+                opacity: 0;
+            }
+
+            100% {
+                transform: translate(-50%, -50%) scale(1) rotate(0deg);
+                opacity: 1;
+            }
+        }
+
+        .complete-msg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff88;
+            font-size: 24px;
+            letter-spacing: 8px;
+            text-shadow: 0 0 20px rgba(0, 255, 136, 0.8);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .complete-msg.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="particles" id="particles"></div>
+
+    <div class="container">
+        <div class="holo-ring-wrapper">
+            <div class="holo-ring" id="holoRing">
+                <div class="pointer"></div>
+            </div>
+        </div>
+
+        <div class="title center-text" id="titleEl">通讯握手码</div>
+
+        <div class="password-display center-text" id="passwordDisplay">----</div>
+
+        <div class="input-slots" id="inputSlots">
+            <div class="slot current" data-index="0"></div>
+            <div class="slot" data-index="1"></div>
+            <div class="slot" data-index="2"></div>
+            <div class="slot" data-index="3"></div>
+        </div>
+
+        <div class="timeout-bar-wrapper">
+            <div class="timeout-bar" id="timeoutBar"></div>
+        </div>
+
+        <button class="confirm-btn" id="confirmBtn">确认</button>
+
+        <div class="direction-keys">
+            <div class="key-hint">A</div>
+            <div class="key-hint">D</div>
+        </div>
+
+        <div class="hint">点击圆环字符选择 · A/D键旋转 · 确认后输入下一位</div>
+
+        <div class="complete-msg" id="completeMsg">验证通过</div>
+    </div>
+
+    <script>
+        const CHAR_SET = 'AKMNOTVXYZ0123456789';
+        const TIMEOUT_DURATION = 15000;
+        let password = '';
+        let inputChars = [];
+        let currentIndex = 0;
+        let rotation = 180;
+        let isDragging = false;
+        let startAngle = 0;
+        let startRotation = 0;
+        let timeoutStart = 0;
+        let timeoutRaf = null;
+
+        function generatePassword() {
+            let result = '';
+            for (let i = 0; i < 4; i++) {
+                result += CHAR_SET[Math.floor(Math.random() * CHAR_SET.length)];
+            }
+            return result;
+        }
+
+        function init() {
+            password = generatePassword();
+            inputChars = ['', '', '', ''];
+            currentIndex = 0;
+            rotation = 180;
+
+            document.getElementById('passwordDisplay').textContent = password;
+            document.getElementById('passwordDisplay').style.opacity = '1';
+            document.getElementById('completeMsg').classList.remove('show');
+
+            updateSlots();
+            initRing();
+            startTimeout();
+        }
+
+        function startTimeout() {
+            timeoutStart = Date.now();
+            updateTimeoutBar();
+        }
+
+        function updateTimeoutBar() {
+            var elapsed = Date.now() - timeoutStart;
+            var remaining = Math.max(0, TIMEOUT_DURATION - elapsed);
+            var pct = (remaining / TIMEOUT_DURATION) * 100;
+
+            var bar = document.getElementById('timeoutBar');
+            bar.style.width = pct + '%';
+
+            bar.classList.remove('warning', 'danger');
+            if (pct < 25) bar.classList.add('danger');
+            else if (pct < 50) bar.classList.add('warning');
+
+            var passwordEl = document.getElementById('passwordDisplay');
+            if (pct < 25) {
+                passwordEl.classList.add('flash');
+            } else {
+                passwordEl.classList.remove('flash');
+            }
+
+            if (remaining <= 0) {
+                init();
+                return;
+            }
+
+            timeoutRaf = requestAnimationFrame(updateTimeoutBar);
+        }
+
+        function stopTimeout() {
+            if (timeoutRaf) {
+                cancelAnimationFrame(timeoutRaf);
+                timeoutRaf = null;
+            }
+        }
+
+        function initRing() {
+            const ring = document.getElementById('holoRing');
+            ring.innerHTML = '<div class="pointer"></div>';
+
+            const chars = CHAR_SET.split('');
+            const radius = 170;
+            const angleStep = 360 / chars.length;
+
+            chars.forEach(function (char, i) {
+                const angle = (i * angleStep - 90) * Math.PI / 180;
+                const x = radius * Math.cos(angle);
+                const y = radius * Math.sin(angle);
+
+                const charDiv = document.createElement('div');
+                charDiv.className = 'char-item';
+                charDiv.textContent = char;
+                charDiv.dataset.char = char;
+                charDiv.dataset.index = i;
+                charDiv.style.left = 'calc(50% + ' + x + 'px)';
+                charDiv.style.top = 'calc(50% + ' + y + 'px)';
+                charDiv.dataset.angle = i * angleStep;
+
+                charDiv.addEventListener('click', function () {
+                    selectChar(char);
+                });
+
+                ring.appendChild(charDiv);
+            });
+
+            applyRotation(180);
+        }
+
+        function animateRotation(to, duration, callback) {
+            var from = rotation;
+            var startTime = null;
+
+            function step(timestamp) {
+                if (!startTime) startTime = timestamp;
+                var progress = (timestamp - startTime) / duration;
+
+                if (progress > 1) progress = 1;
+
+                var easedProgress = easeOutCubic(progress);
+                rotation = from + (to - from) * easedProgress;
+                applyRotation(rotation);
+
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    rotation = to;
+                    applyRotation(to);
+                    if (callback) callback();
+                }
+            }
+
+            requestAnimationFrame(step);
+        }
+
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function applyRotation(deg) {
+            rotation = deg;
+            const ring = document.getElementById('holoRing');
+            const charItems = ring.querySelectorAll('.char-item');
+
+            charItems.forEach(function (item) {
+                const baseAngle = parseFloat(item.dataset.angle);
+                const newAngle = baseAngle + deg;
+                const radians = (newAngle - 90) * Math.PI / 180;
+                const radius = 170;
+                const x = radius * Math.cos(radians);
+                const y = radius * Math.sin(radians);
+
+                item.style.left = 'calc(50% + ' + x + 'px)';
+                item.style.top = 'calc(50% + ' + y + 'px)';
+            });
+
+            updateHighlight();
+        }
+
+        function updateHighlight() {
+            const ring = document.getElementById('holoRing');
+            const charItems = ring.querySelectorAll('.char-item');
+
+            charItems.forEach(function (item) {
+                item.classList.remove('highlight');
+            });
+
+            const angleStep = 360 / CHAR_SET.length;
+            const topIndex = Math.round((360 - (rotation % 360)) / angleStep) % CHAR_SET.length;
+
+            const topItem = ring.querySelector('.char-item[data-index="' + topIndex + '"]');
+            if (topItem) {
+                topItem.classList.add('highlight');
+            }
+        }
+
+        function selectChar(char) {
+            if (currentIndex >= 4) return;
+
+            if (char !== password[currentIndex]) {
+                const slots = document.querySelectorAll('.slot');
+                slots[currentIndex].classList.add('fail');
+                setTimeout(function () {
+                    slots[currentIndex].classList.remove('fail');
+                }, 400);
+                return;
+            }
+
+            inputChars[currentIndex] = char;
+
+            const slots = document.querySelectorAll('.slot');
+            slots[currentIndex].textContent = char;
+            slots[currentIndex].classList.remove('current');
+            slots[currentIndex].classList.add('filled');
+
+            if (currentIndex < 3) {
+                currentIndex++;
+                slots[currentIndex].classList.add('current');
+            } else {
+                stopTimeout();
+                document.getElementById('passwordDisplay').classList.remove('flash');
+                document.getElementById('timeoutBar').parentElement.style.opacity = '0';
+                setTimeout(function () {
+                    document.getElementById('titleEl').style.opacity = '0';
+                    document.getElementById('passwordDisplay').style.opacity = '0';
+                    document.getElementById('completeMsg').classList.add('show');
+                }, 300);
+            }
+        }
+
+        function confirmInput() {
+            if (currentIndex < 4) return;
+
+            const input = inputChars.join('');
+            const slots = document.querySelectorAll('.slot');
+
+            if (input === password) {
+                slots.forEach(function (slot) {
+                    slot.classList.add('success');
+                });
+                setTimeout(function () {
+                    document.getElementById('completeMsg').classList.add('show');
+                }, 300);
+            } else {
+                slots.forEach(function (slot) {
+                    slot.classList.add('fail');
+                });
+                setTimeout(function () {
+                    resetInput();
+                }, 500);
+            }
+        }
+
+        function resetInput() {
+            inputChars = ['', '', '', ''];
+            currentIndex = 0;
+
+            const slots = document.querySelectorAll('.slot');
+            slots.forEach(function (slot, i) {
+                slot.textContent = '';
+                slot.classList.remove('filled', 'success', 'fail');
+                slot.classList.toggle('current', i === 0);
+            });
+        }
+
+        function updateSlots() {
+            const slots = document.querySelectorAll('.slot');
+            slots.forEach(function (slot, i) {
+                slot.textContent = inputChars[i] || '';
+                slot.classList.remove('current', 'filled', 'success', 'fail');
+                if (i === currentIndex) slot.classList.add('current');
+                else if (inputChars[i]) slot.classList.add('filled');
+            });
+        }
+
+        function setupDrag() {
+            const ring = document.getElementById('holoRing');
+
+            ring.addEventListener('mousedown', function (e) {
+                isDragging = true;
+                const rect = ring.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
+                startRotation = rotation;
+                ring.style.cursor = 'grabbing';
+            });
+
+            document.addEventListener('mousemove', function (e) {
+                if (!isDragging) return;
+
+                const rect = ring.getBoundingClientRect();
+                const centerX = rect.left + rect.width / 2;
+                const centerY = rect.top + rect.height / 2;
+                const angle = Math.atan2(e.clientY - centerY, e.clientX - centerX);
+
+                const diff = (angle - startAngle) * (180 / Math.PI);
+                applyRotation(startRotation + diff);
+            });
+
+            document.addEventListener('mouseup', function () {
+                if (isDragging) {
+                    isDragging = false;
+                    document.getElementById('holoRing').style.cursor = 'grab';
+                    snapToNearest();
+                }
+            });
+        }
+
+        function snapToNearest() {
+            const angleStep = 360 / CHAR_SET.length;
+            const nearest = Math.round(rotation / angleStep) * angleStep;
+            if (Math.abs(rotation - nearest) < 1) return;
+            animateRotation(nearest, 200);
+        }
+
+        function setupKeyboard() {
+            var heldDirection = 0;
+            var rafId = null;
+            var lastRotateTime = 0;
+            var SLOW_INTERVAL = 200;
+            var FAST_INTERVAL = 60;
+            var LONG_PRESS_DELAY = 300;
+            var keyDownTime = 0;
+            var isFirstTap = true;
+
+            function doRotateSmooth(direction, callback) {
+                const angleStep = 360 / CHAR_SET.length;
+                var to = rotation + direction * angleStep;
+                animateRotation(to, 150, function () {
+                    if (callback) callback();
+                });
+            }
+
+            function update(timestamp) {
+                if (heldDirection === 0) return;
+
+                var elapsed = timestamp - lastRotateTime;
+                var now = Date.now();
+                var holdDuration = now - keyDownTime;
+                var interval = holdDuration > LONG_PRESS_DELAY ? FAST_INTERVAL : SLOW_INTERVAL;
+
+                if (elapsed >= interval) {
+                    if (!isFirstTap) {
+                        const angleStep = 360 / CHAR_SET.length;
+                        var to = rotation + heldDirection * angleStep;
+                        animateRotation(to, 80);
+                    }
+                    lastRotateTime = timestamp;
+                    isFirstTap = false;
+                }
+
+                rafId = requestAnimationFrame(update);
+            }
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    if (heldDirection === 0) {
+                        heldDirection = 1;
+                        keyDownTime = Date.now();
+                        lastRotateTime = performance.now();
+                        isFirstTap = true;
+                        doRotateSmooth(1, function () {
+                            rafId = requestAnimationFrame(update);
+                        });
+                    }
+                } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    if (heldDirection === 0) {
+                        heldDirection = -1;
+                        keyDownTime = Date.now();
+                        lastRotateTime = performance.now();
+                        isFirstTap = true;
+                        doRotateSmooth(-1, function () {
+                            rafId = requestAnimationFrame(update);
+                        });
+                    }
+                } else if (e.key === 'Enter') {
+                    confirmInput();
+                } else if (e.key === ' ') {
+                    e.preventDefault();
+                    const angleStep = 360 / CHAR_SET.length;
+                    const topIndex = Math.round((360 - (rotation % 360)) / angleStep) % CHAR_SET.length;
+                    const topChar = CHAR_SET[topIndex];
+                    selectChar(topChar);
+                }
+            });
+
+            document.addEventListener('keyup', function () {
+                heldDirection = 0;
+                if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                snapToNearest();
+            });
+        }
+
+        function initParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 25; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.top = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 4 + 's';
+                container.appendChild(particle);
+            }
+        }
+
+        document.getElementById('confirmBtn').addEventListener('click', confirmInput);
+
+        init();
+        setupDrag();
+        setupKeyboard();
+        initParticles();
+    </script>
+</body>
+</html>
